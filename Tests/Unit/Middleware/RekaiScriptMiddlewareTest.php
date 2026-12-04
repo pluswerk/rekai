@@ -5,16 +5,22 @@ namespace Pluswerk\Rekai\Tests\Unit\Middleware;
 
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Pluswerk\Rekai\Configuration\SiteConfiguration;
 use Pluswerk\Rekai\Configuration\SiteConfigurationService;
 use Pluswerk\Rekai\Middleware\RekaiScriptMiddleware;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Page\AssetCollector;
+use TYPO3\CMS\Core\Site\Entity\Site;
 
 final class RekaiScriptMiddlewareTest extends TestCase
 {
+    private ?Site $site = null;
+
+    /**
+     * @return array<string, mixed> the "rekai" site settings
+     */
     private function makeConfig(
         bool $isEnabled = true,
         string $embedCode = 'https://test.rekai.se/s.js',
@@ -25,35 +31,48 @@ final class RekaiScriptMiddlewareTest extends TestCase
         int $autocompleteNrOfHits = 10,
         bool $navigateOnClick = false,
         bool $useCurrentLang = false,
-    ): SiteConfiguration {
-        return new SiteConfiguration(
-            enabled: $isEnabled,
-            embedCode: $embedCode,
-            consentMode: $consentMode,
-            autocompleteMode: $autocompleteMode,
-            autocompleteSelector: $autocompleteSelector,
-            autocompleteNrOfHits: $autocompleteNrOfHits,
-            autocompleteNavigateOnClick: $navigateOnClick,
-            autocompleteUseCurrentLang: $useCurrentLang,
-            testMode: $testMode,
-            mockDataEnabled: false,
-            projectId: '',
-            secretKey: '',
-        );
+    ): array {
+        return [
+            'enabled' => $isEnabled,
+            'embedCode' => $embedCode,
+            'consentMode' => $consentMode,
+            'autocomplete' => [
+                'mode' => $autocompleteMode,
+                'selector' => $autocompleteSelector,
+                'nrOfHits' => $autocompleteNrOfHits,
+                'navigateOnClick' => $navigateOnClick,
+                'useCurrentLang' => $useCurrentLang,
+            ],
+            'advanced' => ['testMode' => $testMode],
+        ];
     }
 
-    private function makeService(?SiteConfiguration $config): SiteConfigurationService
+    /**
+     * SiteConfigurationService is final and cannot be mocked, so a real
+     * instance reads the settings from a mocked Site (TYPO3 12 code path).
+     *
+     * @param array<string, mixed>|null $rekaiSettings null means no site is resolved
+     */
+    private function makeService(?array $rekaiSettings): SiteConfigurationService
     {
-        $service = $this->createMock(SiteConfigurationService::class);
-        $service->method('getForRequest')->willReturn($config);
-        return $service;
+        $this->site = null;
+        if ($rekaiSettings !== null) {
+            $this->site = $this->createMock(Site::class);
+            $this->site->method('getConfiguration')->willReturn(['settings' => ['rekai' => $rekaiSettings]]);
+        }
+
+        $version = $this->createMock(Typo3Version::class);
+        $version->method('getMajorVersion')->willReturn(12);
+        return new SiteConfigurationService($version);
     }
 
     private function makeRequest(bool $hasBackendUser = false): ServerRequestInterface
     {
+        $site = $this->site;
         $request = $this->createMock(ServerRequestInterface::class);
         $request->method('getAttribute')
             ->willReturnCallback(static fn(string $attr) => match ($attr) {
+                'site' => $site,
                 'backend.user' => $hasBackendUser ? new \stdClass() : null,
                 default => null,
             });

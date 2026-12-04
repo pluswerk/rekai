@@ -23,8 +23,17 @@ final class SiteConfigurationServiceTest extends TestCase
     private function makeSite13(array $settingsTree): Site
     {
         $site = $this->createMock(Site::class);
-        $site->method('getSettings')->willReturn(SiteSettings::createFromSettingsTree($settingsTree));
+        $site->method('getSettings')->willReturn($this->createSiteSettings($settingsTree));
         return $site;
+    }
+
+    private function createSiteSettings(array $settingsTree): SiteSettings
+    {
+        // TYPO3 13+ builds SiteSettings from a tree via a factory method,
+        // TYPO3 12 takes the nested settings tree in the constructor.
+        return method_exists(SiteSettings::class, 'createFromSettingsTree')
+            ? SiteSettings::createFromSettingsTree($settingsTree)
+            : new SiteSettings($settingsTree);
     }
 
     private function makeSite12(array $configuration): Site
