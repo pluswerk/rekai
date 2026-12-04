@@ -32,6 +32,10 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+      - name: Allow TYPO3 composer plugins
+        run: |
+          composer config --no-plugins allow-plugins.typo3/class-alias-loader true
+          composer config --no-plugins allow-plugins.typo3/cms-composer-installers true
       - name: Install TYPO3 ${{ matrix.typo3 }}
         # TYPO3 12.4 is out of maintenance and all its releases are flagged by
         # security advisories, which would make the resolution impossible
