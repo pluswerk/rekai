@@ -33,8 +33,12 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
       - name: Install TYPO3 ${{ matrix.typo3 }}
+        # TYPO3 12.4 is out of maintenance and all its releases are flagged by
+        # security advisories, which would make the resolution impossible
+        env:
+          COMPOSER_NO_SECURITY_BLOCKING: '1'
         run: >
-          composer require --dev --with-all-dependencies --no-interaction --no-progress
+          composer require --with-all-dependencies --no-interaction --no-progress
           "typo3/cms-core:^${{ matrix.typo3 }}"
           "typo3/cms-extbase:^${{ matrix.typo3 }}"
           "typo3/cms-fluid:^${{ matrix.typo3 }}"
